@@ -1,0 +1,37 @@
+# Backend da Casa de Bigodes
+
+API Go para contas, sessões e sincronização do progresso. O banco é PostgreSQL no Supabase; a autenticação e as regras HTTP ficam nesta API. O navegador não recebe credenciais do banco.
+
+## Configuração local
+
+1. Copie `.env.example` para `.env` e configure `DATABASE_URL` com a connection string PostgreSQL do Supabase, incluindo `sslmode=require`.
+2. Configure `APP_ORIGIN=http://localhost:5173` e `SERVER_ADDR=:8080`.
+3. Inicie a API a partir da pasta `backend` ou use `npm run dev:api` na raiz. O servidor carrega `.env` da pasta atual; variáveis já definidas no processo têm prioridade. Você também pode apontar outro arquivo com `DOTENV_PATH`.
+
+```powershell
+cd backend
+$env:DATABASE_URL="postgresql://..."
+go run ./cmd/server
+```
+
+A API inicializa as tabelas com `backend/internal/store/schema.sql` e oferece `GET /healthz`.
+
+## Login por e-mail e Google
+
+Cadastro nativo exige senha com pelo menos 12 caracteres. As senhas são derivadas com Argon2id; cookies de sessão são opacos, `HttpOnly` e armazenados no banco somente como SHA-256. A sessão expira após 30 dias. O backend aplica limite básico por IP às tentativas de cadastro e login.
+
+O Google OAuth usa Authorization Code, `state`, `nonce` e validação da assinatura RS256 e das claims do ID token. Cadastre no Google Cloud o callback que corresponde exatamente a `GOOGLE_REDIRECT_URL`, depois configure `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. A integração Google permanece desativada enquanto essas variáveis estiverem vazias. Para exibir a opção no front-end, defina `VITE_GOOGLE_AUTH_ENABLED=true` antes de iniciar o Vite.
+
+Em produção, configure `APP_ORIGIN` com a origem exata do front-end, `COOKIE_SECURE=true` e HTTPS. Se front-end e API estiverem em sites diferentes, use `COOKIE_SAME_SITE=none` junto com `COOKIE_SECURE=true`.
+
+## API
+
+- `POST /api/auth/register` e `POST /api/auth/login`: `{ "email": "...", "password": "..." }`
+- `POST /api/auth/logout`, `GET /api/auth/me`
+- `GET /api/auth/google/start`: inicia o redirecionamento OAuth
+- `GET /api/game/save`: obtém o save e a revisão atual
+- `PUT /api/game/save`: `{ "state": { ... }, "expectedRevision": 0 }`; revisões divergentes retornam `409` para não sobrescrever alterações de outro dispositivo silenciosamente.
+
+O endpoint de save valida o tamanho e a estrutura básica do estado versão 8. As regras completas de economia e ações ainda vivem em `src/game.ts`; para tornar o servidor autoritativo contra clientes modificados, essas regras precisam ser portadas para Go antes de lançar o jogo com competição ou economia compartilhada.
+
+O cadastro por senha entra imediatamente e ainda não envia confirmação, redefinição ou recuperação por e-mail. Também não há fluxo para vincular Google a uma conta nativa já existente: por segurança, não se juntam contas apenas porque os e-mails coincidem.

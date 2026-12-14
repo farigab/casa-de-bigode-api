@@ -1,0 +1,20 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Go build and test artifacts
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# Local Go build cache
+.gocache/
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
