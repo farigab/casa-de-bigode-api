@@ -16,6 +16,16 @@ go run ./cmd/server
 
 A API inicializa as tabelas com `backend/internal/store/schema.sql` e oferece `GET /healthz`.
 
+## Deploy no Render com Docker
+
+O `render.yaml` na raiz cria um Web Service Docker usando `backend/Dockerfile`. Conecte o repositório ao Render e use **Blueprint** para importar essa configuração. O serviço usa a porta `PORT` fornecida pelo Render e verifica a saúde em `/healthz`.
+
+No painel do serviço, preencha `DATABASE_URL` com a connection string PostgreSQL do Supabase (`sslmode=require`). `APP_ORIGIN`, `COOKIE_SECURE` e `COOKIE_SAME_SITE` já estão configurados no Blueprint para `https://meow.farigab.com`. Se o front-end estiver em outro domínio, atualize `APP_ORIGIN` para a origem exata dele.
+
+Depois do deploy, configure `VITE_API_BASE_URL=https://<nome-do-servico>.onrender.com/api` nas variáveis de ambiente do build do front-end e publique o front-end novamente. Isso evita que o navegador tente conectar a API em `localhost`.
+
+Para login Google, configure também `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `GOOGLE_REDIRECT_URL=https://<nome-do-servico>.onrender.com/api/auth/google/callback` no serviço Render e cadastre o mesmo callback no Google Cloud. O domínio gerado pelo Render pode ser consultado na página do serviço.
+
 ## Login por e-mail e Google
 
 Cadastro nativo exige senha com pelo menos 12 caracteres. As senhas são derivadas com Argon2id; cookies de sessão são opacos, `HttpOnly` e armazenados no banco somente como SHA-256. A sessão expira após 30 dias. O backend aplica limite básico por IP às tentativas de cadastro e login.

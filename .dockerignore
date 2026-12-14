@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.git
+.gocache
+bin
+dist
+*.exe
+*.test
+*.out

@@ -56,7 +56,8 @@ func main() {
 		GoogleRedirectURL: os.Getenv("GOOGLE_REDIRECT_URL"),
 	}, logger)
 
-	server := &http.Server{Addr: envOr("SERVER_ADDR", ":8080"), Handler: api.Handler(),
+	serverAddr := envOr("SERVER_ADDR", ":"+envOr("PORT", "8080"))
+	server := &http.Server{Addr: serverAddr, Handler: api.Handler(),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second,
 		IdleTimeout: 60 * time.Second, MaxHeaderBytes: 1 << 20}
 
