@@ -56,7 +56,7 @@ func (s *Server) putSave(w http.ResponseWriter, r *http.Request, current user) {
 		Cycle       *int64   `json:"cycle"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(input.State))
-	if err := decoder.Decode(&state); err != nil || state.Version == nil || *state.Version != 9 || state.Coins == nil ||
+	if err := decoder.Decode(&state); err != nil || state.Version == nil || *state.Version != 10 || state.Coins == nil ||
 		math.IsNaN(*state.Coins) || math.IsInf(*state.Coins, 0) || *state.Coins < 0 || state.ProcessedAt == nil ||
 		math.IsNaN(*state.ProcessedAt) || math.IsInf(*state.ProcessedAt, 0) || *state.ProcessedAt <= 0 || state.Cycle == nil || *state.Cycle < 0 {
 		writeError(w, http.StatusBadRequest, "invalid_save", "Versão ou valores do progresso são inválidos")
