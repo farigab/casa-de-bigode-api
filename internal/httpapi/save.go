@@ -65,14 +65,14 @@ func (s *Server) putSave(w http.ResponseWriter, r *http.Request, current user) {
 	}
 	var saved gameSave
 	err := s.db.QueryRow(r.Context(), `INSERT INTO game_saves(user_id,state,revision)
-		SELECT $1,$2::jsonb,1 WHERE $3=0
-		ON CONFLICT (user_id) DO UPDATE SET state=EXCLUDED.state,revision=game_saves.revision+1,updated_at=now()
+		SELECT $1,jsonb_set($2::jsonb,'{tasks}','{}'::jsonb,true),1 WHERE $3=0
+		ON CONFLICT (user_id) DO UPDATE SET state=jsonb_set(EXCLUDED.state,'{tasks}',COALESCE(game_saves.state->'tasks','{}'::jsonb),true),revision=game_saves.revision+1,updated_at=now()
 		WHERE game_saves.revision=$3
 		RETURNING state,revision,updated_at`, current.ID, string(input.State), input.ExpectedRevision).
 		Scan(&saved.State, &saved.Revision, &saved.UpdatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusConflict, "save_conflict", "O progresso mudou em outro dispositivo. Recarregue a página antes de salvar")
+			writeError(w, http.StatusConflict, "save_conflict", "O progresso mudou em outra gravação. Sincronize novamente antes de salvar")
 			return
 		}
 		s.logger.Error("write game save", "user_id", current.ID, "error", err)
