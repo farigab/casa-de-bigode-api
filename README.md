@@ -40,7 +40,7 @@ Em produção, configure `APP_ORIGIN` com a origem exata do front-end, `COOKIE_S
 - `POST /api/auth/logout`, `GET /api/auth/me`
 - `GET /api/auth/google/start`: inicia o redirecionamento OAuth
 - `GET /api/game/save`: obtém o save e a revisão atual
-- `PUT /api/game/save`: `{ "state": { ... }, "expectedRevision": 0 }`; revisões divergentes retornam `409` para não sobrescrever silenciosamente uma gravação mais recente.
+- `PUT /api/game/save`: `{ "state": { ... } }`; o servidor grava a última atualização recebida e preserva as tarefas registradas no servidor.
 - `POST /api/game/task`: registra ou coleta uma tarefa no servidor usando `{ "action": "assign" | "collect", "cat": "canela", "kind": "garden" | "search" | "welcome" | null }`. O servidor valida o gato e a atividade, define o horário, calcula e credita a recompensa a partir do save da conta.
 
 O endpoint de save valida o tamanho e a estrutura básica do estado versão 8 e preserva tarefas já registradas pelo servidor. As demais regras de economia e ações ainda vivem em `src/game.ts`; para tornar o servidor autoritativo contra clientes modificados, essas regras precisam ser portadas para Go antes de lançar o jogo com competição ou economia compartilhada.

@@ -14,8 +14,7 @@ import (
 const maxGameSaveBytes = 1024 * 1024
 
 type saveRequest struct {
-	State            json.RawMessage `json:"state"`
-	ExpectedRevision int64           `json:"expectedRevision"`
+	State json.RawMessage `json:"state"`
 }
 
 type gameSave struct {
@@ -46,7 +45,7 @@ func (s *Server) putSave(w http.ResponseWriter, r *http.Request, current user) {
 		writeError(w, http.StatusBadRequest, "invalid_request", "Formato do progresso inválido")
 		return
 	}
-	if len(input.State) == 0 || len(input.State) > maxGameSaveBytes || input.ExpectedRevision < 0 {
+	if len(input.State) == 0 || len(input.State) > maxGameSaveBytes {
 		writeError(w, http.StatusBadRequest, "invalid_save", "Progresso inválido ou maior que 1 MB")
 		return
 	}
@@ -65,16 +64,11 @@ func (s *Server) putSave(w http.ResponseWriter, r *http.Request, current user) {
 	}
 	var saved gameSave
 	err := s.db.QueryRow(r.Context(), `INSERT INTO game_saves(user_id,state,revision)
-		SELECT $1,jsonb_set($2::jsonb,'{tasks}','{}'::jsonb,true),1 WHERE $3=0
+		VALUES ($1,jsonb_set($2::jsonb,'{tasks}','{}'::jsonb,true),1)
 		ON CONFLICT (user_id) DO UPDATE SET state=jsonb_set(EXCLUDED.state,'{tasks}',COALESCE(game_saves.state->'tasks','{}'::jsonb),true),revision=game_saves.revision+1,updated_at=now()
-		WHERE game_saves.revision=$3
-		RETURNING state,revision,updated_at`, current.ID, string(input.State), input.ExpectedRevision).
+		RETURNING state,revision,updated_at`, current.ID, string(input.State)).
 		Scan(&saved.State, &saved.Revision, &saved.UpdatedAt)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			writeError(w, http.StatusConflict, "save_conflict", "O progresso mudou em outra gravação. Sincronize novamente antes de salvar")
-			return
-		}
 		s.logger.Error("write game save", "user_id", current.ID, "error", err)
 		writeError(w, http.StatusInternalServerError, "internal_error", "Não foi possível salvar o progresso")
 		return
