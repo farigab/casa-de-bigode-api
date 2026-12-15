@@ -187,9 +187,12 @@ func earnedTaskCoins(state map[string]json.RawMessage, cat string, task savedTas
 		"eclipse": {"garden": .66, "search": .96, "welcome": .38},
 		"nuvem":   {"garden": .34, "search": .43, "welcome": .62},
 		"pingo":   {"garden": .74, "search": .70, "welcome": .91},
+		"moka":    {"garden": .94, "search": .82, "welcome": .57},
+		"salem":   {"garden": .55, "search": .72, "welcome": .88},
 	}
-	rarityBonus := map[string]int{"canela": 0, "nina": 0, "bento": 1, "eclipse": 2, "nuvem": 2, "pingo": 3}[cat]
-	rate := 8 + math.Round(geneValues[cat][task.Kind]*8) + float64(max(0, level-1)*2+rarityBonus)
+	rarityBonus := map[string]int{"canela": 0, "nina": 0, "bento": 1, "eclipse": 2, "nuvem": 2, "pingo": 3, "moka": 2, "salem": 1}[cat]
+	levelBonus := max(0, level-1) * 2
+	rate := 4 + math.Round(geneValues[cat][task.Kind]*4) + float64(levelBonus/2+rarityBonus)
 	elapsed := min(taskCapMillis, max(int64(0), now-task.CollectedAt))
 	return task.BankedCoins + math.Floor(float64(elapsed)/float64(taskIntervalMillis)*rate/6)
 }
