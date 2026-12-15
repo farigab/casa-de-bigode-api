@@ -40,9 +40,13 @@ CREATE TABLE IF NOT EXISTS dots_rooms (
     guest_name TEXT NOT NULL DEFAULT '',
     horizontal JSONB NOT NULL DEFAULT '[false,false,false,false,false,false,false,false,false,false,false,false]'::jsonb,
     vertical JSONB NOT NULL DEFAULT '[false,false,false,false,false,false,false,false,false,false,false,false]'::jsonb,
+    horizontal_owner JSONB NOT NULL DEFAULT '[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]'::jsonb,
+    vertical_owner JSONB NOT NULL DEFAULT '[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]'::jsonb,
     boxes JSONB NOT NULL DEFAULT '[-1,-1,-1,-1,-1,-1,-1,-1,-1]'::jsonb,
     turn SMALLINT NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'waiting',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE dots_rooms ADD COLUMN IF NOT EXISTS horizontal_owner JSONB NOT NULL DEFAULT '[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]'::jsonb;
+ALTER TABLE dots_rooms ADD COLUMN IF NOT EXISTS vertical_owner JSONB NOT NULL DEFAULT '[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]'::jsonb;
 CREATE INDEX IF NOT EXISTS dots_rooms_updated_idx ON dots_rooms (updated_at);

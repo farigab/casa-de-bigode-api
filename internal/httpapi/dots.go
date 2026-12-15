@@ -12,15 +12,17 @@ import (
 )
 
 type dotsRoom struct {
-	Code       string `json:"code"`
-	Host       string `json:"host"`
-	Guest      string `json:"guest"`
-	Horizontal []bool `json:"horizontal"`
-	Vertical   []bool `json:"vertical"`
-	Boxes      []int  `json:"boxes"`
-	Turn       int    `json:"turn"`
-	Status     string `json:"status"`
-	Player     int    `json:"player"`
+	Code            string `json:"code"`
+	Host            string `json:"host"`
+	Guest           string `json:"guest"`
+	Horizontal      []bool `json:"horizontal"`
+	Vertical        []bool `json:"vertical"`
+	HorizontalOwner []int  `json:"horizontalOwner"`
+	VerticalOwner   []int  `json:"verticalOwner"`
+	Boxes           []int  `json:"boxes"`
+	Turn            int    `json:"turn"`
+	Status          string `json:"status"`
+	Player          int    `json:"player"`
 }
 
 func readDotsRoom(tx interface {
@@ -28,13 +30,13 @@ func readDotsRoom(tx interface {
 }, ctx context.Context, code string, player user, lock bool) (dotsRoom, error) {
 	var room dotsRoom
 	var hostID, guestID string
-	var horizontal, vertical, boxes []byte
+	var horizontal, vertical, horizontalOwner, verticalOwner, boxes []byte
 	suffix := ""
 	if lock {
 		suffix = " FOR UPDATE"
 	}
-	err := tx.QueryRow(ctx, `SELECT code,host_id::text,COALESCE(guest_id::text,''),host_name,guest_name,horizontal,vertical,boxes,turn,status FROM dots_rooms WHERE code=$1`+suffix, code).
-		Scan(&room.Code, &hostID, &guestID, &room.Host, &room.Guest, &horizontal, &vertical, &boxes, &room.Turn, &room.Status)
+	err := tx.QueryRow(ctx, `SELECT code,host_id::text,COALESCE(guest_id::text,''),host_name,guest_name,horizontal,vertical,horizontal_owner,vertical_owner,boxes,turn,status FROM dots_rooms WHERE code=$1`+suffix, code).
+		Scan(&room.Code, &hostID, &guestID, &room.Host, &room.Guest, &horizontal, &vertical, &horizontalOwner, &verticalOwner, &boxes, &room.Turn, &room.Status)
 	if err != nil {
 		return room, err
 	}
@@ -47,6 +49,8 @@ func readDotsRoom(tx interface {
 	}
 	_ = json.Unmarshal(horizontal, &room.Horizontal)
 	_ = json.Unmarshal(vertical, &room.Vertical)
+	_ = json.Unmarshal(horizontalOwner, &room.HorizontalOwner)
+	_ = json.Unmarshal(verticalOwner, &room.VerticalOwner)
 	_ = json.Unmarshal(boxes, &room.Boxes)
 	return room, nil
 }
@@ -158,6 +162,11 @@ func (s *Server) moveDotsRoom(w http.ResponseWriter, r *http.Request, current us
 		return
 	}
 	(*edges)[input.Index] = true
+	edgeOwners := &room.HorizontalOwner
+	if input.Orientation == "vertical" {
+		edgeOwners = &room.VerticalOwner
+	}
+	(*edgeOwners)[input.Index] = room.Player
 	completed := false
 	for box := 0; box < 9; box++ {
 		if room.Boxes[box] != -1 {
@@ -188,8 +197,10 @@ func (s *Server) moveDotsRoom(w http.ResponseWriter, r *http.Request, current us
 	}
 	h, _ := json.Marshal(room.Horizontal)
 	v, _ := json.Marshal(room.Vertical)
+	ho, _ := json.Marshal(room.HorizontalOwner)
+	vo, _ := json.Marshal(room.VerticalOwner)
 	b, _ := json.Marshal(room.Boxes)
-	_, err = tx.Exec(r.Context(), `UPDATE dots_rooms SET horizontal=$2::jsonb,vertical=$3::jsonb,boxes=$4::jsonb,turn=$5,status=$6,updated_at=now() WHERE code=$1`, room.Code, string(h), string(v), string(b), room.Turn, room.Status)
+	_, err = tx.Exec(r.Context(), `UPDATE dots_rooms SET horizontal=$2::jsonb,vertical=$3::jsonb,horizontal_owner=$4::jsonb,vertical_owner=$5::jsonb,boxes=$6::jsonb,turn=$7,status=$8,updated_at=now() WHERE code=$1`, room.Code, string(h), string(v), string(ho), string(vo), string(b), room.Turn, room.Status)
 	if err != nil {
 		writeError(w, 500, "internal_error", "Não foi possível registrar a jogada")
 		return
