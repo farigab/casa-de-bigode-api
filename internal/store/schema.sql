@@ -31,3 +31,18 @@ CREATE TABLE IF NOT EXISTS game_saves (
     revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS dots_rooms (
+    code TEXT PRIMARY KEY,
+    host_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    guest_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    host_name TEXT NOT NULL,
+    guest_name TEXT NOT NULL DEFAULT '',
+    horizontal JSONB NOT NULL DEFAULT '[false,false,false,false,false,false,false,false,false,false,false,false]'::jsonb,
+    vertical JSONB NOT NULL DEFAULT '[false,false,false,false,false,false,false,false,false,false,false,false]'::jsonb,
+    boxes JSONB NOT NULL DEFAULT '[-1,-1,-1,-1,-1,-1,-1,-1,-1]'::jsonb,
+    turn SMALLINT NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'waiting',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS dots_rooms_updated_idx ON dots_rooms (updated_at);

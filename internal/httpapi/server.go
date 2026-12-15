@@ -66,7 +66,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/auth/google/callback", s.googleCallback)
 	mux.HandleFunc("GET /api/game/save", s.withAuth(s.getSave))
 	mux.HandleFunc("PUT /api/game/save", s.withAuth(s.putSave))
-	mux.HandleFunc("POST /api/game/task", s.withAuth(s.updateTask))
+	mux.HandleFunc("POST /api/dots/rooms", s.withAuth(s.createDotsRoom))
+	mux.HandleFunc("POST /api/dots/rooms/{code}/join", s.withAuth(s.joinDotsRoom))
+	mux.HandleFunc("GET /api/dots/rooms/{code}", s.withAuth(s.getDotsRoom))
+	mux.HandleFunc("POST /api/dots/rooms/{code}/moves", s.withAuth(s.moveDotsRoom))
 	return s.securityHeaders(s.corsAndCSRF(mux))
 }
 

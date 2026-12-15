@@ -64,8 +64,8 @@ func (s *Server) putSave(w http.ResponseWriter, r *http.Request, current user) {
 	}
 	var saved gameSave
 	err := s.db.QueryRow(r.Context(), `INSERT INTO game_saves(user_id,state,revision)
-		VALUES ($1,jsonb_set($2::jsonb,'{tasks}','{}'::jsonb,true),1)
-		ON CONFLICT (user_id) DO UPDATE SET state=jsonb_set(EXCLUDED.state,'{tasks}',COALESCE(game_saves.state->'tasks','{}'::jsonb),true),revision=game_saves.revision+1,updated_at=now()
+		VALUES ($1,$2::jsonb - 'tasks' - 'litter' - 'kittens',1)
+		ON CONFLICT (user_id) DO UPDATE SET state=EXCLUDED.state,revision=game_saves.revision+1,updated_at=now()
 		RETURNING state,revision,updated_at`, current.ID, string(input.State)).
 		Scan(&saved.State, &saved.Revision, &saved.UpdatedAt)
 	if err != nil {

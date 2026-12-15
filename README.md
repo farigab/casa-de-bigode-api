@@ -40,9 +40,9 @@ Em produção, configure `APP_ORIGIN` com a origem exata do front-end, `COOKIE_S
 - `POST /api/auth/logout`, `GET /api/auth/me`
 - `GET /api/auth/google/start`: inicia o redirecionamento OAuth
 - `GET /api/game/save`: obtém o save e a revisão atual
-- `PUT /api/game/save`: `{ "state": { ... } }`; o servidor grava a última atualização recebida e preserva as tarefas registradas no servidor.
-- `POST /api/game/task`: registra ou coleta uma tarefa no servidor usando `{ "action": "assign" | "collect", "cat": "canela", "kind": "garden" | "search" | "welcome" | null }`. O servidor valida o gato e a atividade, define o horário, calcula e credita a recompensa a partir do save da conta.
+- `PUT /api/game/save`: `{ "state": { ... } }`; o servidor grava a última atualização recebida e remove campos legados das mecânicas retiradas.
+- `POST /api/dots/rooms` cria uma sala autenticada; `POST /api/dots/rooms/{code}/join` entra com o código, `GET /api/dots/rooms/{code}` sincroniza o tabuleiro e `POST /api/dots/rooms/{code}/moves` registra uma linha. As partidas são para duas contas e o servidor valida turno, linhas e quadrados.
 
-O endpoint de save valida o tamanho e a estrutura básica do estado versão 10 e preserva tarefas já registradas pelo servidor. As demais regras de economia e ações ainda vivem em `src/game.ts`; para tornar o servidor autoritativo contra clientes modificados, essas regras precisam ser portadas para Go antes de lançar o jogo com competição ou economia compartilhada.
+O endpoint de save valida o tamanho e a estrutura básica do estado versão 10. As regras de economia e ações ainda vivem em `src/game.ts`; para tornar o servidor autoritativo contra clientes modificados, essas regras precisam ser portadas para Go antes de lançar o jogo com competição ou economia compartilhada.
 
 O cadastro por senha entra imediatamente e ainda não envia confirmação, redefinição ou recuperação por e-mail. Também não há fluxo para vincular Google a uma conta nativa já existente: por segurança, não se juntam contas apenas porque os e-mails coincidem.
