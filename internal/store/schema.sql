@@ -86,22 +86,32 @@ CREATE TABLE IF NOT EXISTS coin_gifts (
 );
 
 CREATE OR REPLACE FUNCTION gift_online(campaign_code text, coins integer DEFAULT 2000)
-RETURNS bigint LANGUAGE sql AS $$
-    WITH campaign AS (
-        INSERT INTO coin_campaigns(code, amount) VALUES (btrim(campaign_code), coins)
-        ON CONFLICT DO NOTHING RETURNING code, amount
-    ), credited AS (
+RETURNS bigint LANGUAGE plpgsql AS $$
+DECLARE
+    campaign_row coin_campaigns%ROWTYPE;
+    credited_count bigint;
+BEGIN
+    PERFORM pg_advisory_xact_lock(hashtextextended(btrim(campaign_code), 0));
+    INSERT INTO coin_campaigns(code, amount) VALUES (btrim(campaign_code), coins)
+    ON CONFLICT DO NOTHING;
+    SELECT * INTO campaign_row FROM coin_campaigns WHERE code = btrim(campaign_code);
+
+    WITH credited AS (
         UPDATE game_saves g SET
-            state = jsonb_set(g.state, '{coins}', to_jsonb((g.state->>'coins')::numeric + c.amount)),
+            state = jsonb_set(g.state, '{coins}', to_jsonb((g.state->>'coins')::numeric + campaign_row.amount)),
             revision = g.revision + 1, updated_at = now()
-        FROM campaign c
+        FROM users u
         WHERE g.state->>'version' = '11' AND jsonb_typeof(g.state->'coins') = 'number'
-          AND EXISTS (SELECT FROM sessions s WHERE s.user_id = g.user_id
-              AND s.expires_at > now() AND s.active_at >= now() - interval '60 seconds')
-        RETURNING g.user_id, c.code
+          AND u.id = g.user_id
+          AND u.created_at < date_trunc('day', campaign_row.sent_at)
+          AND NOT EXISTS (SELECT FROM coin_gifts existing
+              WHERE existing.user_id = g.user_id AND existing.campaign = campaign_row.code)
+        RETURNING g.user_id
     ), receipts AS (
-        INSERT INTO coin_gifts(user_id, campaign) SELECT * FROM credited RETURNING user_id
+        INSERT INTO coin_gifts(user_id, campaign) SELECT user_id, campaign_row.code FROM credited RETURNING user_id
     )
-    SELECT count(*) FROM receipts;
+    SELECT count(*) INTO credited_count FROM receipts;
+    RETURN credited_count;
+END;
 $$;
 REVOKE EXECUTE ON FUNCTION gift_online(text, integer) FROM PUBLIC;

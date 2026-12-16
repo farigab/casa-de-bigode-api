@@ -57,7 +57,7 @@ O primeiro save de uma conta existente pode ser importado uma vez. Como saves lo
 
 O cadastro por senha entra imediatamente e ainda não envia confirmação, redefinição ou recuperação por e-mail. Também não há fluxo para vincular Google a uma conta nativa já existente: por segurança, não se juntam contas apenas porque os e-mails coincidem.
 
-## Presentes para jogadores online
+## Presentes para contas existentes
 
 Publique o backend (ele aplica o schema ao iniciar) e o frontend. Aguarde o carregamento da nova versão pelos jogadores. No console SQL do PostgreSQL, com a conta proprietária da função, execute uma vez por campanha.
 
@@ -65,9 +65,9 @@ Publique o backend (ele aplica o schema ao iniciar) e o frontend. Aguarde o carr
 SELECT gift_online('mimo-de-dezembro-2026', 2000);
 ```
 
-O resultado é o número de contas creditadas. O valor padrão é 2000. Use outro código para cada nova distribuição. Repetir o código retorna zero, inclusive quando a primeira execução não encontrou ninguém. O crédito é imediato, mesmo se o jogador fechar antes de ver o aviso. O histórico fica em coin_campaigns e coin_gifts.
+O resultado é o número de contas creditadas. O valor padrão é 2000. Use outro código para cada nova distribuição. Repetir o código não duplica o presente: credita apenas contas elegíveis que ainda não o receberam, mantendo a data e o valor originais da campanha. Isso também permite atualizar uma campanha já disparada para alcançar quem estava offline. O crédito é imediato; o aviso aparece quando a pessoa voltar ao jogo. O histórico fica em coin_campaigns e coin_gifts.
 
-Entram contas com progresso v11 e sessão válida que sinalizaram presença nos últimos 60 segundos. O jogo visível envia o sinal a cada 20 segundos. Abas recém-fechadas podem entrar nessa janela. Convidados ficam de fora. Para testar, execute internal/store/gifts_test.sql apenas em um banco de teste vazio com o schema aplicado.
+Entram contas criadas antes do início do dia da campanha, no fuso horário do banco, que já tenham um progresso v11 válido. Contas criadas no próprio dia ou depois ficam de fora. Convidados ficam de fora. Para testar, execute internal/store/gifts_test.sql apenas em um banco de teste vazio com o schema aplicado.
 
 ## Recuperação de senha
 
