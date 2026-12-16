@@ -35,6 +35,15 @@ CREATE TABLE IF NOT EXISTS game_saves (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS guest_saves (
+    token_hash BYTEA PRIMARY KEY,
+    state JSONB NOT NULL,
+    revision BIGINT NOT NULL DEFAULT 1 CHECK (revision > 0),
+    expires_at TIMESTAMPTZ NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS guest_saves_expiry_idx ON guest_saves (expires_at);
+
 CREATE TABLE IF NOT EXISTS dots_rooms (
     code TEXT PRIMARY KEY,
     host_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,

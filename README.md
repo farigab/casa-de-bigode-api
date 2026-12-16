@@ -46,6 +46,11 @@ Em produção, configure `APP_ORIGIN` com a origem exata do front-end, `COOKIE_S
 - `POST /api/game/actions`: `{ "action": { ... }, "revision": 3 }`; o servidor aplica a ação às regras e devolve o estado e a revisão canônicos
 - `POST /api/game/advance`: processa ciclos, recompensas, cenas e visitantes no servidor
 - `PUT /api/game/save`: desativado; snapshots enviados pelo navegador não são aceitos como atualização
+- `POST /api/guest/session`: inicia ou retoma o progresso convidado, identificado por cookie `HttpOnly`; aceita `legacyState` apenas na primeira criação para importar um save local existente
+- `POST /api/guest/actions` e `POST /api/guest/advance`: atualizam o progresso convidado no servidor com controle de revisão
+- `POST /api/guest/claim` (autenticado): vincula o progresso convidado a uma conta sem save. Se a conta já tiver progresso, o save da conta prevalece e o convidado é descartado
+
+Os saves convidados expiram após 90 dias sem atividade. A importação local da primeira sessão é um caminho de compatibilidade e não pode provar que o saldo antigo foi legítimo; depois da criação, as ações e recompensas são validadas pelo servidor.
 - `POST /api/dots/rooms` cria uma sala autenticada; `POST /api/dots/rooms/{code}/join` entra com o código, `GET /api/dots/rooms/{code}` sincroniza o tabuleiro e `POST /api/dots/rooms/{code}/moves` registra uma linha. As partidas são para duas contas e o servidor valida turno, linhas e quadrados.
 
 O primeiro save de uma conta existente pode ser importado uma vez. Como saves locais antigos não têm histórico verificável, o saldo dessa importação é tratado como legado. Depois dela, ações e avanços de tempo são calculados no backend; o navegador mantém o save apenas como cache.
