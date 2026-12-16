@@ -56,3 +56,15 @@ Os saves convidados expiram após 90 dias sem atividade. A importação local da
 O primeiro save de uma conta existente pode ser importado uma vez. Como saves locais antigos não têm histórico verificável, o saldo dessa importação é tratado como legado. Depois dela, ações e avanços de tempo são calculados no backend; o navegador mantém o save apenas como cache.
 
 O cadastro por senha entra imediatamente e ainda não envia confirmação, redefinição ou recuperação por e-mail. Também não há fluxo para vincular Google a uma conta nativa já existente: por segurança, não se juntam contas apenas porque os e-mails coincidem.
+
+## Presentes para jogadores online
+
+Publique o backend (ele aplica o schema ao iniciar) e o frontend. Aguarde o carregamento da nova versão pelos jogadores. No console SQL do PostgreSQL, com a conta proprietária da função, execute uma vez por campanha.
+
+```sql
+SELECT gift_online('mimo-de-dezembro-2026', 2000);
+```
+
+O resultado é o número de contas creditadas. O valor padrão é 2000. Use outro código para cada nova distribuição. Repetir o código retorna zero, inclusive quando a primeira execução não encontrou ninguém. O crédito é imediato, mesmo se o jogador fechar antes de ver o aviso. O histórico fica em coin_campaigns e coin_gifts.
+
+Entram contas com progresso v11 e sessão válida que sinalizaram presença nos últimos 60 segundos. O jogo visível envia o sinal a cada 20 segundos. Abas recém-fechadas podem entrar nessa janela. Convidados ficam de fora. Para testar, execute internal/store/gifts_test.sql apenas em um banco de teste vazio com o schema aplicado.
