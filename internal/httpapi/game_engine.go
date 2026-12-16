@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 	"time"
 )
@@ -485,6 +486,10 @@ func applyActionServer(state, action map[string]any, now time.Time) error {
 		putStrings(state, "residents", appendUnique(residents(state), cat))
 		mapValue(state, "attributes")[cat] = float64(1)
 		mapValue(state, "wellbeing")[cat] = map[string]any{"mood": 72, "energy": 84}
+	case "litter-start", "litter-care", "litter-name", "litter-adopt":
+		if err := applyLitterActionServer(state, action, typeName, nowMS); err != nil {
+			return err
+		}
 	case "care":
 		if err := applyCareServer(state, action, nowMS); err != nil {
 			return err
@@ -675,6 +680,169 @@ func updateWellbeingServer(state map[string]any, cat string, moodDelta, energyDe
 	}
 	status["mood"] = math.Max(0, math.Min(100, numberValue(status, "mood")+moodDelta))
 	status["energy"] = math.Max(0, math.Min(100, numberValue(status, "energy")+energyDelta))
+}
+
+type kittenVisualGenes struct{ coat, accent, pattern, eyes string }
+
+var kittenVisualGenesServer = map[string]kittenVisualGenes{
+	"canela":  {"#d98a4e", "#f5dfbd", "tabby", "#829445"},
+	"nina":    {"#ead8b8", "#786052", "points", "#7196bd"},
+	"bento":   {"#8e8a84", "#ddd4c4", "tabby", "#b48a45"},
+	"eclipse": {"#393735", "#5b5752", "solid", "#d2ad50"},
+	"nuvem":   {"#e4ded2", "#85868c", "points", "#83a5c3"},
+	"pingo":   {"#f0e2c9", "#c7754b", "patches", "#8a9b54"},
+	"moka":    {"#ca9556", "#704b35", "rosettes", "#c8943e"},
+	"salem":   {"#55514e", "#eee8d9", "tuxedo", "#c59b46"},
+}
+
+func kittenAppearanceServer(parentA, parentB string, serial, index int) map[string]any {
+	parents := []string{parentA, parentB}
+	sort.Strings(parents)
+	parentA, parentB = parents[0], parents[1]
+	a, ok := kittenVisualGenesServer[parentA]
+	if !ok {
+		a = kittenVisualGenesServer["canela"]
+	}
+	b, ok := kittenVisualGenesServer[parentB]
+	if !ok {
+		b = kittenVisualGenesServer["nina"]
+	}
+	source := fmt.Sprintf("%s:%s:%d:%d", parentA, parentB, serial, index)
+	seed := uint32(2166136261)
+	for i := 0; i < len(source); i++ {
+		seed = (seed ^ uint32(source[i])) * 16777619
+	}
+	choose := func(values []string, shift uint) string { return values[(seed>>shift)%uint32(len(values))] }
+	patterns := []string{a.pattern}
+	if a.pattern != b.pattern {
+		patterns = []string{a.pattern, b.pattern, "patches"}
+	}
+	return map[string]any{"seed": float64(seed), "coat": choose([]string{a.coat, b.coat}, 0),
+		"accent": choose([]string{a.accent, b.accent}, 5), "pattern": choose(patterns, 10),
+		"eyes": choose([]string{a.eyes, b.eyes}, 15)}
+}
+
+func litterStartAllowedServer(state map[string]any, parents []string) bool {
+	if houseLevel(state) < 2 || len(residents(state)) < 2 || len(parents) != 2 || parents[0] == parents[1] {
+		return false
+	}
+	if !includes(residents(state), parents[0]) || !includes(residents(state), parents[1]) ||
+		affectionLevel(state, parents[0]) < 2 || affectionLevel(state, parents[1]) < 2 {
+		return false
+	}
+	bonded := 0
+	for _, cat := range residents(state) {
+		if affectionLevel(state, cat) >= 2 {
+			bonded++
+		}
+	}
+	if bonded < 2 {
+		return false
+	}
+	litters, _ := state["litters"].([]any)
+	for _, value := range litters {
+		litter, _ := value.(map[string]any)
+		if litter != nil && litter["completedAt"] == nil {
+			return false
+		}
+	}
+	return true
+}
+
+func applyLitterActionServer(state, action map[string]any, actionType string, nowMS float64) error {
+	litters, _ := state["litters"].([]any)
+	if litters == nil {
+		litters = []any{}
+	}
+	if actionType == "litter-start" {
+		parentValues, _ := action["parents"].([]any)
+		parents := stringsValue(map[string]any{"values": parentValues}, "values")
+		if len(parentValues) != 2 || !litterStartAllowedServer(state, parents) || !includes(allCats, parents[0]) || !includes(allCats, parents[1]) {
+			return errors.New("action_not_allowed")
+		}
+		serial := len(litters) + 1
+		looks := mapValue(state, "customLooks")
+		firstLook, _ := looks[parents[0]].(string)
+		secondLook, _ := looks[parents[1]].(string)
+		if !includes(allCats, firstLook) {
+			firstLook = parents[0]
+		}
+		if !includes(allCats, secondLook) {
+			secondLook = parents[1]
+		}
+		kittens := make([]any, 3)
+		for i := range kittens {
+			kittens[i] = map[string]any{"id": fmt.Sprintf("litter-%d-kitten-%d", serial, i+1), "name": fmt.Sprintf("Filhote %d", i+1),
+				"appearance": kittenAppearanceServer(firstLook, secondLook, serial, i), "care": []string{}}
+		}
+		parentsCopy := append([]string(nil), parents...)
+		sort.Strings(parentsCopy)
+		state["litters"] = append(litters, map[string]any{"id": fmt.Sprintf("litter-%d", serial), "parents": parentsCopy,
+			"createdAt": nowMS, "kittens": kittens})
+		return nil
+	}
+	litterID, _ := action["litter"].(string)
+	kittenID, _ := action["kitten"].(string)
+	for litterIndex, value := range litters {
+		litter, _ := value.(map[string]any)
+		if litter == nil || litter["id"] != litterID || litter["completedAt"] != nil {
+			continue
+		}
+		kittens, _ := litter["kittens"].([]any)
+		for kittenIndex, kittenValue := range kittens {
+			kitten, _ := kittenValue.(map[string]any)
+			if kitten == nil || kitten["id"] != kittenID || kitten["adoptedAt"] != nil {
+				continue
+			}
+			if actionType == "litter-care" {
+				care, _ := action["care"].(string)
+				if !includes([]string{"warm", "feed", "play"}, care) {
+					return errors.New("action_not_allowed")
+				}
+				cares := stringsValue(kitten, "care")
+				if includes(cares, care) {
+					return errors.New("action_not_allowed")
+				}
+				kitten["care"] = append(cares, care)
+			} else if actionType == "litter-name" {
+				name, _ := action["name"].(string)
+				name = strings.TrimSpace(name)
+				if name == "" {
+					return errors.New("action_not_allowed")
+				}
+				if len([]rune(name)) > 20 {
+					name = string([]rune(name)[:20])
+				}
+				kitten["name"] = name
+			} else {
+				cares := stringsValue(kitten, "care")
+				if len(cares) != 3 || !includes(cares, "warm") || !includes(cares, "feed") || !includes(cares, "play") {
+					return errors.New("action_not_allowed")
+				}
+				kitten["adoptedAt"] = nowMS
+				state["coins"] = numberValue(state, "coins") + 8
+			}
+			kittens[kittenIndex] = kitten
+			litter["kittens"] = kittens
+			if actionType == "litter-adopt" {
+				complete := true
+				for _, candidate := range kittens {
+					child, _ := candidate.(map[string]any)
+					if child == nil || child["adoptedAt"] == nil {
+						complete = false
+						break
+					}
+				}
+				if complete {
+					litter["completedAt"] = nowMS
+				}
+			}
+			litters[litterIndex] = litter
+			state["litters"] = litters
+			return nil
+		}
+	}
+	return errors.New("action_not_allowed")
 }
 
 func applyCafeUpgradeServer(state map[string]any, action string, nowMS float64) error {

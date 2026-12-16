@@ -197,7 +197,7 @@ func validVersion10Upgrade(oldRaw, nextRaw json.RawMessage) bool {
 	if err != nil {
 		return false
 	}
-	allowedNew := map[string]bool{"version": true, "wellbeing": true, "cafe": true}
+	allowedNew := map[string]bool{"version": true, "wellbeing": true, "cafe": true, "litters": true}
 	for key, value := range old {
 		switch key {
 		case "version", "tasks", "litter", "kittens", "wellbeing", "cafe":
@@ -360,7 +360,7 @@ func newGameSave(now time.Time) json.RawMessage {
 		"cafe": map[string]any{"level": 0, "open": false, "crew": map[string]any{},
 			"menu":   []map[string]any{{"id": "latte", "enabled": true, "price": 14}, {"id": "tea", "enabled": true, "price": 10}, {"id": "cake", "enabled": true, "price": 16}, {"id": "fish-cookie", "enabled": true, "price": 12}},
 			"orders": []any{}, "orderSerial": 0, "lastGuestAt": now.UnixMilli()},
-		"customNames": map[string]string{}, "customLooks": map[string]string{},
+		"customNames": map[string]string{}, "customLooks": map[string]string{}, "litters": []any{},
 	}
 	raw, _ := json.Marshal(state)
 	return raw
