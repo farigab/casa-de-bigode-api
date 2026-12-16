@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -27,6 +28,13 @@ type Config struct {
 	GoogleRedirectURL string
 	ResendAPIKey      string
 	MailFrom          string
+}
+
+func maxDuration(a, b time.Duration) time.Duration {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 type Server struct {
@@ -159,9 +167,11 @@ func (s *Server) rateLimit(max int, window time.Duration, next http.HandlerFunc)
 		if err != nil {
 			ip = r.RemoteAddr
 		}
-		if !s.limiter.allow(ip, max, window) {
-			w.Header().Set("Retry-After", "60")
-			writeError(w, http.StatusTooManyRequests, "rate_limited", "Muitas tentativas. Aguarde um minuto")
+		allowed, retryAfter := s.limiter.allow(ip+" "+r.Pattern, max, window)
+		if !allowed {
+			seconds := int(retryAfter.Seconds()) + 1
+			w.Header().Set("Retry-After", strconv.Itoa(seconds))
+			writeError(w, http.StatusTooManyRequests, "rate_limited", "Muitas tentativas. Aguarde e tente novamente")
 			return
 		}
 		next(w, r)
@@ -180,12 +190,12 @@ type limiter struct {
 
 func newLimiter() *limiter { return &limiter{entries: make(map[string]limiterEntry)} }
 
-func (l *limiter) allow(key string, max int, window time.Duration) bool {
+func (l *limiter) allow(key string, max int, window time.Duration) (bool, time.Duration) {
 	now := time.Now()
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	entry := l.entries[key]
-	if now.Sub(entry.start) >= window {
+	if entry.start.IsZero() || now.Sub(entry.start) >= window {
 		entry = limiterEntry{start: now}
 	}
 	entry.count++
@@ -197,7 +207,7 @@ func (l *limiter) allow(key string, max int, window time.Duration) bool {
 			}
 		}
 	}
-	return entry.count <= max
+	return entry.count <= max, maxDuration(0, window-now.Sub(entry.start))
 }
 
 func randomID() (string, error) {
