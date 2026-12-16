@@ -44,8 +44,8 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	}
 	displayName := strings.Split(email, "@")[0]
 	var created user
-	err = s.db.QueryRow(r.Context(), `INSERT INTO users(id,email,display_name,password_hash)
-		VALUES($1,$2,$3,$4) RETURNING id::text,email,display_name`, id, email, displayName, passwordHash).
+	err = s.db.QueryRow(r.Context(), `INSERT INTO users(id,email,display_name,password_hash,legacy_import_allowed)
+		VALUES($1,$2,$3,$4,FALSE) RETURNING id::text,email,display_name`, id, email, displayName, passwordHash).
 		Scan(&created.ID, &created.Email, &created.DisplayName)
 	if err != nil {
 		if isUniqueViolation(err) {

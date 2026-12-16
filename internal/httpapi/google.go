@@ -331,7 +331,7 @@ func (s *Server) googleUser(ctx context.Context, subject, email, name string) (u
 		if name == "" {
 			name = strings.Split(email, "@")[0]
 		}
-		err = tx.QueryRow(ctx, `INSERT INTO users(id,email,display_name) VALUES($1,$2,$3) RETURNING id::text,email,display_name`, id, email, name).
+		err = tx.QueryRow(ctx, `INSERT INTO users(id,email,display_name,legacy_import_allowed) VALUES($1,$2,$3,FALSE) RETURNING id::text,email,display_name`, id, email, name).
 			Scan(&current.ID, &current.Email, &current.DisplayName)
 	} else if err == nil {
 		// Never attach Google login to a password account by matching email alone.

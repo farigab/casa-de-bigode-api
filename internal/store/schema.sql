@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Existing accounts can import a local save once during the migration rollout.
+-- New registrations explicitly disable this legacy path.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS legacy_import_allowed BOOLEAN NOT NULL DEFAULT TRUE;
 
 CREATE TABLE IF NOT EXISTS oauth_identities (
     provider TEXT NOT NULL,
