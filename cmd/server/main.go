@@ -54,6 +54,8 @@ func main() {
 		GoogleClientID:    os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleSecret:      os.Getenv("GOOGLE_CLIENT_SECRET"),
 		GoogleRedirectURL: os.Getenv("GOOGLE_REDIRECT_URL"),
+		ResendAPIKey:      os.Getenv("RESEND_API_KEY"),
+		MailFrom:          envOr("RESEND_FROM", "onboarding@resend.dev"),
 	}, logger)
 
 	serverAddr := envOr("SERVER_ADDR", ":"+envOr("PORT", "8080"))

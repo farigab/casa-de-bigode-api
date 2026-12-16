@@ -68,3 +68,9 @@ SELECT gift_online('mimo-de-dezembro-2026', 2000);
 O resultado é o número de contas creditadas. O valor padrão é 2000. Use outro código para cada nova distribuição. Repetir o código retorna zero, inclusive quando a primeira execução não encontrou ninguém. O crédito é imediato, mesmo se o jogador fechar antes de ver o aviso. O histórico fica em coin_campaigns e coin_gifts.
 
 Entram contas com progresso v11 e sessão válida que sinalizaram presença nos últimos 60 segundos. O jogo visível envia o sinal a cada 20 segundos. Abas recém-fechadas podem entrar nessa janela. Convidados ficam de fora. Para testar, execute internal/store/gifts_test.sql apenas em um banco de teste vazio com o schema aplicado.
+
+## Recuperação de senha
+
+Configure `RESEND_API_KEY` e `RESEND_FROM` no ambiente do serviço de API. Para testes, use `RESEND_FROM=onboarding@resend.dev`; em produção, verifique seu domínio no Resend e use um remetente desse domínio. `APP_ORIGIN` deve apontar para o domínio do jogo. Sem SMTP configurado, o endpoint responde de forma genérica, mas não envia e-mail.
+
+O fluxo usa links de uso único que expiram em 30 minutos. A senha nova precisa ter pelo menos 12 caracteres e todas as sessões antigas são encerradas.

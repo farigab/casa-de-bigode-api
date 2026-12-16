@@ -25,6 +25,8 @@ type Config struct {
 	GoogleClientID    string
 	GoogleSecret      string
 	GoogleRedirectURL string
+	ResendAPIKey      string
+	MailFrom          string
 }
 
 type Server struct {
@@ -60,6 +62,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("POST /api/auth/register", s.rateLimit(5, time.Minute, s.register))
 	mux.HandleFunc("POST /api/auth/login", s.rateLimit(10, time.Minute, s.login))
+	mux.HandleFunc("POST /api/auth/password/forgot", s.rateLimit(4, time.Hour, s.forgotPassword))
+	mux.HandleFunc("POST /api/auth/password/reset", s.rateLimit(8, time.Hour, s.resetPassword))
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/auth/me", s.withAuth(s.me))
 	mux.HandleFunc("GET /api/auth/google/start", s.googleStart)
