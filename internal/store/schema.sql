@@ -85,6 +85,20 @@ CREATE TABLE IF NOT EXISTS coin_gifts (
     PRIMARY KEY (user_id, campaign)
 );
 
+-- A shared account id lets players invite visitors without exposing email addresses.
+CREATE TABLE IF NOT EXISTS social_snacks (
+    id BIGSERIAL PRIMARY KEY,
+    owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    visitor_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    visitor_name TEXT NOT NULL DEFAULT '',
+    cat_id TEXT NOT NULL CHECK (cat_id IN ('canela','nina','bento','eclipse','nuvem','pingo','moka','salem')),
+    visit_day DATE NOT NULL DEFAULT CURRENT_DATE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (owner_id <> visitor_id),
+    UNIQUE (owner_id, visitor_id, visit_day)
+);
+CREATE INDEX IF NOT EXISTS social_snacks_owner_created_idx ON social_snacks(owner_id, created_at DESC);
+
 CREATE OR REPLACE FUNCTION gift_online(campaign_code text, coins integer DEFAULT 2000)
 RETURNS bigint LANGUAGE plpgsql AS $$
 DECLARE
