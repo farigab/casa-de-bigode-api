@@ -445,7 +445,11 @@ func applyActionServer(state, action map[string]any, now time.Time) error {
 	case "visit-feature":
 		property, _ := action["property"].(string)
 		feature, _ := action["feature"].(string)
+		cat, _ := action["cat"].(string)
 		if property != currentPropertyID(state) || len(residents(state)) == 0 || (feature != "flowerbed" && feature != "pond") {
+			return errors.New("action_not_allowed")
+		}
+		if cat != "" && !includes(residents(state), cat) {
 			return errors.New("action_not_allowed")
 		}
 		memories := mapValue(mapValue(state, "propertyMemories"), property)
@@ -453,6 +457,7 @@ func applyActionServer(state, action map[string]any, now time.Time) error {
 			return errors.New("action_not_allowed")
 		}
 		memories[feature] = nowMS
+		state["coins"] = numberValue(state, "coins") + 12
 	case "adopt-first-cat":
 		cat, _ := action["cat"].(string)
 		appearance, _ := action["appearance"].(string)
