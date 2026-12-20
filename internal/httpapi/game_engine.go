@@ -1247,7 +1247,7 @@ func activityForServer(cat string, layout map[string]any, cycle int, energy, moo
 		return serverActivity{"rest", ""}
 	}
 	toyInterval := 3
-	if mood >= 75 {
+	if mood >= 90 {
 		toyInterval = 2
 	}
 	if find("toy") && cycle%toyInterval == 0 {
