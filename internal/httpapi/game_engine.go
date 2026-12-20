@@ -14,6 +14,7 @@ const (
 	gameCycleMillis  = int64(time.Minute / time.Millisecond)
 	maxOfflineMillis = int64(8 * time.Hour / time.Millisecond)
 	careCooldownMS   = int64(time.Minute / time.Millisecond)
+	litterGestationMS = int64(5 * time.Minute / time.Millisecond)
 )
 
 var furnitureLevels = map[string]int{
@@ -798,7 +799,7 @@ func applyLitterActionServer(state, action map[string]any, actionType string, no
 		parentsCopy := append([]string(nil), parents...)
 		sort.Strings(parentsCopy)
 		state["litters"] = append(litters, map[string]any{"id": fmt.Sprintf("litter-%d", serial), "parents": parentsCopy,
-			"createdAt": nowMS, "kittens": kittens})
+			"createdAt": nowMS, "readyAt": nowMS + float64(litterGestationMS), "kittens": kittens})
 		return nil
 	}
 	litterID, _ := action["litter"].(string)
@@ -807,6 +808,9 @@ func applyLitterActionServer(state, action map[string]any, actionType string, no
 		litter, _ := value.(map[string]any)
 		if litter == nil || litter["id"] != litterID || litter["completedAt"] != nil {
 			continue
+		}
+		if numberValue(litter, "readyAt") > nowMS {
+			return errors.New("action_not_allowed")
 		}
 		kittens, _ := litter["kittens"].([]any)
 		for kittenIndex, kittenValue := range kittens {
