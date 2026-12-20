@@ -844,6 +844,15 @@ func applyLitterActionServer(state, action map[string]any, actionType string, no
 					return errors.New("action_not_allowed")
 				}
 				kitten["adoptedAt"] = nowMS
+				if poem, ok := action["poem"].(string); ok {
+					poem = strings.TrimSpace(poem)
+					if len([]rune(poem)) > 700 {
+						poem = string([]rune(poem)[:700])
+					}
+					if poem != "" {
+						kitten["poem"] = poem
+					}
+				}
 				state["coins"] = numberValue(state, "coins") + 8
 			}
 			kittens[kittenIndex] = kitten
