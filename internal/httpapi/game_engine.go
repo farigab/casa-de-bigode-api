@@ -384,6 +384,13 @@ func applyActionServer(state, action map[string]any, now time.Time) error {
 		}
 		putStrings(state, "owned", appendUnique(stringsValue(state, "owned"), item))
 		state["coins"] = coins - cost
+	case "rotate":
+		item, _ := action["item"].(string)
+		if !ownsItem(state, item) || itemSlot(state, item) == "" {
+			return errors.New("action_not_allowed")
+		}
+		rotations := mapValue(state, "rotations")
+		rotations[item] = (int(numberValue(rotations, item)) + 1) % 4
 	case "place", "store":
 		item, _ := action["item"].(string)
 		if !ownsItem(state, item) {
