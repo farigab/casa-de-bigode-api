@@ -628,12 +628,17 @@ func applyCareServer(state, action map[string]any, nowMS float64) error {
 		}
 	}
 	lastCare[cat] = nowMS
+	status := mapValue(mapValue(state, "wellbeing"), cat)
+	tired := activity == "play" && numberValue(status, "energy") < 30
 	points, xp, reward := 1.0, 0.0, 1.0
 	switch activity {
 	case "pet":
 		points, xp, reward = 3, 1, 2
 	case "play":
 		points, xp, reward = 2, 2, 3
+		if tired {
+			xp = 1
+		}
 	case "practice":
 		points, xp, reward = 2, 3, 3
 	case "explore":
@@ -655,6 +660,9 @@ func applyCareServer(state, action map[string]any, nowMS float64) error {
 	}
 	if activity == "play" {
 		mood, energy = 18, -14
+		if tired {
+			mood = 8
+		}
 	}
 	if activity == "practice" {
 		mood, energy = 8, -10
@@ -1106,8 +1114,9 @@ func advanceCyclesServer(state map[string]any, now time.Time, returning bool) er
 				status["energy"] = float64(84)
 			}
 			energy := numberValue(status, "energy")
-			act := activityForServer(cat, layout, int(currentCycle%6), energy)
-			applyRoutineServer(status, act.kind, int(currentCycle))
+			mood := numberValue(status, "mood")
+			act := activityForServer(cat, layout, int(currentCycle%6), energy, mood)
+			applyRoutineServer(status, act.kind)
 			if currentCycle%2 == 0 {
 				bonusRemainder += propertyBonus
 				activityCoins := 1.0
@@ -1213,7 +1222,7 @@ func advanceCyclesServer(state map[string]any, now time.Time, returning bool) er
 	return nil
 }
 
-func activityForServer(cat string, layout map[string]any, cycle int, energy float64) serverActivity {
+func activityForServer(cat string, layout map[string]any, cycle int, energy, mood float64) serverActivity {
 	find := func(item string) bool {
 		for _, value := range layout {
 			if value == item {
@@ -1229,7 +1238,7 @@ func activityForServer(cat string, layout map[string]any, cycle int, energy floa
 		}
 		return serverActivity{"idle", ""}
 	}
-	if energy <= 50 {
+	if energy <= 50 || mood <= 30 {
 		for _, item := range []string{"bed", "pillow", "rug"} {
 			if find(item) {
 				return serverActivity{"rest", ""}
@@ -1237,7 +1246,11 @@ func activityForServer(cat string, layout map[string]any, cycle int, energy floa
 		}
 		return serverActivity{"rest", ""}
 	}
-	if find("toy") && cycle%3 == 0 {
+	toyInterval := 3
+	if mood >= 75 {
+		toyInterval = 2
+	}
+	if find("toy") && cycle%toyInterval == 0 {
 		if includes([]string{"canela", "nina", "moka", "salem"}, cat) {
 			return serverActivity{"play", "play"}
 		}
@@ -1318,13 +1331,13 @@ func activityForServer(cat string, layout map[string]any, cycle int, energy floa
 	return serverActivity{"idle", ""}
 }
 
-func applyRoutineServer(status map[string]any, activity string, cycle int) {
+func applyRoutineServer(status map[string]any, activity string) {
 	mood, energy := numberValue(status, "mood"), numberValue(status, "energy")
-	moodDelta := 0.0
+	moodDelta := -1.0
 	if activity == "play" {
 		moodDelta = 2
-	} else if cycle%12 == 0 {
-		moodDelta = -1
+	} else if activity == "rest" {
+		moodDelta = 5
 	}
 	energyDelta := 2.0
 	switch activity {
