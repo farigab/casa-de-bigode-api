@@ -14,7 +14,7 @@ const (
 	gameCycleMillis  = int64(time.Minute / time.Millisecond)
 	maxOfflineMillis = int64(8 * time.Hour / time.Millisecond)
 	careCooldownMS   = int64(time.Minute / time.Millisecond)
-	litterGestationMS = int64(5 * time.Minute / time.Millisecond)
+	litterGestationMS = int64(time.Hour / time.Millisecond)
 )
 
 var furnitureLevels = map[string]int{
