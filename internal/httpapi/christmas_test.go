@@ -1,0 +1,75 @@
+package httpapi
+
+import (
+	"testing"
+	"time"
+)
+
+func TestChristmasCollection(t *testing.T) {
+	now := time.Date(2026, 12, 26, 2, 59, 59, 0, time.UTC)
+	state := stateAt(t, now)
+	putStrings(state, "residents", []string{"canela", "nina"})
+	action := map[string]any{"type": "christmas-2026", "utcOffset": float64(-180), "cat": "canela"}
+	run := func() {
+		t.Helper()
+		if err := applyActionServer(state, action, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"star", "family", "invalid"} {
+		action["event"] = id
+		if applyActionServer(state, action, now) == nil {
+			t.Fatal(id)
+		}
+	}
+	for _, id := range christmasGoals[:5] {
+		action["event"] = id
+		run()
+	}
+	action["event"] = "music"
+	for _, song := range christmasSongs {
+		action["song"] = song
+		run()
+		run()
+	}
+	action["type"] = "care"
+	action["activity"] = "pet"
+	run()
+	earned := mapValue(mapValue(state, "christmas2026"), "earned")
+	if len(earned) != 6 {
+		t.Fatal(earned)
+	}
+	action["cat"] = "nina"
+	run()
+	if len(earned) != 8 {
+		t.Fatal(earned)
+	}
+	saved := rawState(t, state)
+	after, err := decodeStateMap(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := advanceStateServer(after, now.Add(24*time.Hour), true); err != nil {
+		t.Fatal(err)
+	}
+	if len(mapValue(mapValue(after, "christmas2026"), "earned")) != 8 {
+		t.Fatal("lost collection")
+	}
+	action["type"] = "christmas-2026"
+	action["event"] = "arrival"
+	if applyActionServer(after, action, now.Add(time.Second)) == nil {
+		t.Fatal("after midnight")
+	}
+	if applyActionServer(after, action, now.Add(-72*time.Hour)) == nil {
+		t.Fatal("too early")
+	}
+}
+
+func TestGuestPaintings(t *testing.T) {
+	account := map[string]any{"coins": 42}
+	guest := map[string]any{"coins": 2}
+	unlockChristmas(guest, "bell", time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC))
+	if !mergeGuestPaintings(account, guest) || mergeGuestPaintings(account, guest) || account["coins"] != 42 {
+		t.Fatal(account)
+	}
+}
