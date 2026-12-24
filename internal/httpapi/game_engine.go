@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	gameCycleMillis  = int64(time.Minute / time.Millisecond)
-	maxOfflineMillis = int64(8 * time.Hour / time.Millisecond)
-	careCooldownMS   = int64(time.Minute / time.Millisecond)
+	gameCycleMillis   = int64(time.Minute / time.Millisecond)
+	maxOfflineMillis  = int64(8 * time.Hour / time.Millisecond)
+	careCooldownMS    = int64(time.Minute / time.Millisecond)
 	litterGestationMS = int64(time.Hour / time.Millisecond)
 )
 
@@ -503,7 +503,7 @@ func applyActionServer(state, action map[string]any, now time.Time) error {
 		if err := applyLitterActionServer(state, action, typeName, nowMS); err != nil {
 			return err
 		}
-	case "christmas-2026":
+	case "christmas-2026", "christmas":
 		return christmasAction(state, action, now)
 	case "care":
 		if err := applyCareServer(state, action, nowMS); err != nil {

@@ -60,7 +60,7 @@ func TestChristmasCollection(t *testing.T) {
 	if applyActionServer(after, action, now.Add(time.Second)) == nil {
 		t.Fatal("after midnight")
 	}
-	if applyActionServer(after, action, now.Add(-72*time.Hour)) == nil {
+	if applyActionServer(after, action, now.Add(-26*24*time.Hour)) == nil {
 		t.Fatal("too early")
 	}
 }
@@ -71,5 +71,29 @@ func TestGuestPaintings(t *testing.T) {
 	unlockChristmas(guest, "bell", time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC))
 	if !mergeGuestPaintings(account, guest) || mergeGuestPaintings(account, guest) || account["coins"] != 42 {
 		t.Fatal(account)
+	}
+}
+
+func TestAnnualChristmas(t *testing.T) {
+	now := time.Date(2027, 12, 1, 3, 0, 0, 0, time.UTC)
+	state := stateAt(t, now)
+	action := map[string]any{"type": "christmas", "year": float64(2027), "event": "arrival", "utcOffset": float64(-180)}
+	unlockChristmas(state, "bell", now.AddDate(-1, 0, 0))
+	if christmasAction(state, action, now.Add(-time.Second)) == nil || christmasAction(state, action, now) != nil {
+		t.Fatal("local opening")
+	}
+	action["year"] = float64(2026)
+	if christmasAction(state, action, now) == nil {
+		t.Fatal("expired edition")
+	}
+	account := map[string]any{}
+	if !mergeGuestPaintings(account, state) {
+		t.Fatal("missing paintings")
+	}
+	for key, id := range map[string]string{"christmas2026": "bell", "christmas2027": "arrival"} {
+		earned := mapValue(mapValue(account, key), "earned")
+		if len(earned) != 1 || earned[id] == nil {
+			t.Fatal(key, earned)
+		}
 	}
 }

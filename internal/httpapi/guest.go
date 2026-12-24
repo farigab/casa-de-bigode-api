@@ -192,7 +192,7 @@ func (s *Server) claimGuestSave(w http.ResponseWriter, r *http.Request, current 
 		claimed = cmd.RowsAffected() == 1
 		if !claimed {
 			guest, _ := decodeStateMap(state)
-			if _, ok := guest["christmas2026"]; ok {
+			if len(christmasKeys(guest)) > 0 {
 				var raw json.RawMessage
 				if err := tx.QueryRow(r.Context(), "SELECT state FROM game_saves WHERE user_id=$1 FOR UPDATE", current.ID).Scan(&raw); err != nil {
 					writeError(w, http.StatusInternalServerError, "internal_error", "Não foi possível consultar o álbum")
@@ -204,8 +204,8 @@ func (s *Server) claimGuestSave(w http.ResponseWriter, r *http.Request, current 
 					return
 				}
 				if mergeGuestPaintings(account, guest) {
-					event, _ := json.Marshal(account["christmas2026"])
-					if _, err := tx.Exec(r.Context(), "UPDATE game_saves SET state=jsonb_set(state,'{christmas2026}',$2::jsonb), revision=revision+1, updated_at=now() WHERE user_id=$1", current.ID, string(event)); err != nil {
+					event, _ := json.Marshal(account)
+					if _, err := tx.Exec(r.Context(), "UPDATE game_saves SET state=$2::jsonb, revision=revision+1, updated_at=now() WHERE user_id=$1", current.ID, string(event)); err != nil {
 						writeError(w, http.StatusInternalServerError, "internal_error", "Não foi possível guardar as pinturas")
 						return
 					}

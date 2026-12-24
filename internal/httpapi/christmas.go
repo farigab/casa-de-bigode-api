@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"strconv"
 	"time"
 )
 
@@ -16,11 +17,27 @@ func christmasOpen(now time.Time, action map[string]any) bool {
 		return false
 	}
 	y, m, d := now.UTC().Add(time.Duration(offset) * time.Minute).Date()
-	return y == 2026 && m == time.December && d >= 23 && d <= 25
+	return y >= 2026 && m == time.December && d <= 25
+}
+
+func christmasKey(now time.Time) string {
+	return "christmas" + strconv.Itoa(now.Year())
+}
+
+func christmasKeys(state map[string]any) []string {
+	var keys []string
+	for key := range state {
+		if len(key) == 13 && key[:9] == "christmas" {
+			if year, err := strconv.Atoi(key[9:]); err == nil && year >= 2026 {
+				keys = append(keys, key)
+			}
+		}
+	}
+	return keys
 }
 
 func unlockChristmas(state map[string]any, goal string, now time.Time) {
-	earned := mapValue(mapValue(state, "christmas2026"), "earned")
+	earned := mapValue(mapValue(state, christmasKey(now)), "earned")
 	if _, ok := earned[goal]; !ok {
 		earned[goal] = now.UnixMilli()
 	}
@@ -39,7 +56,7 @@ func christmasPet(state, action map[string]any, now time.Time) {
 		return
 	}
 	cat, _ := action["cat"].(string)
-	pets := mapValue(mapValue(state, "christmas2026"), "pets")
+	pets := mapValue(mapValue(state, christmasKey(now)), "pets")
 	pets[cat] = true
 	for _, id := range stringsValue(state, "residents") {
 		if pets[id] != true {
@@ -52,6 +69,12 @@ func christmasPet(state, action map[string]any, now time.Time) {
 func christmasAction(state, action map[string]any, now time.Time) error {
 	denied := errors.New("action_not_allowed")
 	if !christmasOpen(now, action) {
+		return denied
+	}
+	if action["type"] == "christmas-2026" && now.Year() != 2026 {
+		return denied
+	}
+	if action["type"] == "christmas" && action["year"] != float64(now.Year()) {
 		return denied
 	}
 	event, _ := action["event"].(string)
@@ -67,7 +90,7 @@ func christmasAction(state, action map[string]any, now time.Time) error {
 		if !includes(christmasSongs, song) {
 			return denied
 		}
-		songs := mapValue(mapValue(state, "christmas2026"), "songs")
+		songs := mapValue(mapValue(state, christmasKey(now)), "songs")
 		songs[song] = true
 		for _, id := range christmasSongs {
 			if songs[id] != true {
@@ -84,18 +107,21 @@ func christmasAction(state, action map[string]any, now time.Time) error {
 // A returning player's permanent house wins on sign-in, but a painting
 // already earned while visiting as a guest must not disappear.
 func mergeGuestPaintings(account, guest map[string]any) bool {
-	event, _ := guest["christmas2026"].(map[string]any)
-	earned, _ := event["earned"].(map[string]any)
 	changed := false
-	for _, id := range append(christmasGoals, "star") {
-		date := numberValue(earned, id)
-		if date <= 0 {
-			continue
-		}
-		target := mapValue(mapValue(account, "christmas2026"), "earned")
-		if _, ok := target[id]; !ok {
-			target[id] = date
-			changed = true
+	for _, key := range christmasKeys(guest) {
+		event, _ := guest[key].(map[string]any)
+		earned, _ := event["earned"].(map[string]any)
+
+		for _, id := range append(christmasGoals, "star") {
+			date := numberValue(earned, id)
+			if date <= 0 {
+				continue
+			}
+			target := mapValue(mapValue(account, key), "earned")
+			if _, ok := target[id]; !ok {
+				target[id] = date
+				changed = true
+			}
 		}
 	}
 	return changed
