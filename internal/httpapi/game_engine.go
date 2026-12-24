@@ -503,7 +503,7 @@ func applyActionServer(state, action map[string]any, now time.Time) error {
 		if err := applyLitterActionServer(state, action, typeName, nowMS); err != nil {
 			return err
 		}
-	case "christmas-2026", "christmas":
+	case "christmas-2026", "christmas", "newYear":
 		return christmasAction(state, action, now)
 	case "care":
 		if err := applyCareServer(state, action, nowMS); err != nil {

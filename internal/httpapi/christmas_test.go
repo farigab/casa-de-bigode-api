@@ -68,7 +68,7 @@ func TestChristmasCollection(t *testing.T) {
 func TestGuestPaintings(t *testing.T) {
 	account := map[string]any{"coins": 42}
 	guest := map[string]any{"coins": 2}
-	unlockChristmas(guest, "bell", time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC))
+	unlockChristmas(guest, "bell", time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC), "christmas2026")
 	if !mergeGuestPaintings(account, guest) || mergeGuestPaintings(account, guest) || account["coins"] != 42 {
 		t.Fatal(account)
 	}
@@ -78,7 +78,7 @@ func TestAnnualChristmas(t *testing.T) {
 	now := time.Date(2027, 12, 1, 3, 0, 0, 0, time.UTC)
 	state := stateAt(t, now)
 	action := map[string]any{"type": "christmas", "year": float64(2027), "event": "arrival", "utcOffset": float64(-180)}
-	unlockChristmas(state, "bell", now.AddDate(-1, 0, 0))
+	unlockChristmas(state, "bell", now.AddDate(-1, 0, 0), "christmas2026")
 	if christmasAction(state, action, now.Add(-time.Second)) == nil || christmasAction(state, action, now) != nil {
 		t.Fatal("local opening")
 	}
@@ -95,5 +95,27 @@ func TestAnnualChristmas(t *testing.T) {
 		if len(earned) != 1 || earned[id] == nil {
 			t.Fatal(key, earned)
 		}
+	}
+}
+
+func TestNewYear(t *testing.T) {
+	now := time.Date(2026, 12, 26, 3, 0, 0, 0, time.UTC)
+	state := stateAt(t, now)
+	a := map[string]any{"type": "newYear", "year": float64(2027), "event": "arrival", "utcOffset": float64(-180)}
+	run := func(d time.Duration) bool { return applyActionServer(state, a, now.Add(d)) == nil }
+	if run(-time.Second) || !run(0) {
+		t.Fatal("opening")
+	}
+	a["event"] = "music"
+	a["song"] = "bay"
+	if !run(168*time.Hour-time.Second) || run(168*time.Hour) {
+		t.Fatal("closing")
+	}
+	if len(mapValue(mapValue(state, "newYear2027"), "earned")) != 2 {
+		t.Fatal(state["newYear2027"])
+	}
+	account := map[string]any{}
+	if !mergeGuestPaintings(account, state) || account["newYear2027"] == nil {
+		t.Fatal(account)
 	}
 }

@@ -11,24 +11,29 @@ var christmasSongs = []string{"carol", "deck", "jingle", "silent", "wish"}
 
 // Use the server clock and the local UTC offset used by the village.
 // Never accept an event date or a completion timestamp from the client.
-func christmasOpen(now time.Time, action map[string]any) bool {
+func holiday(now time.Time, action map[string]any) (string, int) {
 	offset, ok := action["utcOffset"].(float64)
 	if !ok || offset < -720 || offset > 840 || offset != float64(int(offset)) {
-		return false
+		return "", 0
 	}
 	y, m, d := now.UTC().Add(time.Duration(offset) * time.Minute).Date()
-	return y >= 2026 && m == time.December && d <= 25
-}
-
-func christmasKey(now time.Time) string {
-	return "christmas" + strconv.Itoa(now.Year())
+	if y >= 2026 && m == time.December {
+		if d <= 25 {
+			return "christmas", y
+		}
+		return "newYear", y + 1
+	}
+	if y >= 2027 && m == time.January && d == 1 {
+		return "newYear", y
+	}
+	return "", 0
 }
 
 func christmasKeys(state map[string]any) []string {
 	var keys []string
 	for key := range state {
-		if len(key) == 13 && key[:9] == "christmas" {
-			if year, err := strconv.Atoi(key[9:]); err == nil && year >= 2026 {
+		if (len(key) == 13 && key[:9] == "christmas") || (len(key) == 11 && key[:7] == "newYear") {
+			if year, err := strconv.Atoi(key[len(key)-4:]); err == nil && year >= 2026 {
 				keys = append(keys, key)
 			}
 		}
@@ -36,8 +41,8 @@ func christmasKeys(state map[string]any) []string {
 	return keys
 }
 
-func unlockChristmas(state map[string]any, goal string, now time.Time) {
-	earned := mapValue(mapValue(state, christmasKey(now)), "earned")
+func unlockChristmas(state map[string]any, goal string, now time.Time, key string) {
+	earned := mapValue(mapValue(state, key), "earned")
 	if _, ok := earned[goal]; !ok {
 		earned[goal] = now.UnixMilli()
 	}
@@ -52,29 +57,28 @@ func unlockChristmas(state map[string]any, goal string, now time.Time) {
 }
 
 func christmasPet(state, action map[string]any, now time.Time) {
-	if !christmasOpen(now, action) {
+	kind, year := holiday(now, action)
+	key := kind + strconv.Itoa(year)
+	if kind == "" {
 		return
 	}
 	cat, _ := action["cat"].(string)
-	pets := mapValue(mapValue(state, christmasKey(now)), "pets")
+	pets := mapValue(mapValue(state, key), "pets")
 	pets[cat] = true
 	for _, id := range stringsValue(state, "residents") {
 		if pets[id] != true {
 			return
 		}
 	}
-	unlockChristmas(state, "family", now)
+	unlockChristmas(state, "family", now, key)
 }
 
 func christmasAction(state, action map[string]any, now time.Time) error {
 	denied := errors.New("action_not_allowed")
-	if !christmasOpen(now, action) {
-		return denied
-	}
-	if action["type"] == "christmas-2026" && now.Year() != 2026 {
-		return denied
-	}
-	if action["type"] == "christmas" && action["year"] != float64(now.Year()) {
+	kind, year := holiday(now, action)
+	key := kind + strconv.Itoa(year)
+	legacy := action["type"] == "christmas-2026" && kind == "christmas" && year == 2026
+	if kind == "" || (!legacy && (action["type"] != kind || action["year"] != float64(year))) {
 		return denied
 	}
 	event, _ := action["event"].(string)
@@ -87,12 +91,16 @@ func christmasAction(state, action map[string]any, now time.Time) error {
 		}
 	case "music":
 		song, _ := action["song"].(string)
-		if !includes(christmasSongs, song) {
+		playlist := christmasSongs
+		if kind == "newYear" {
+			playlist = []string{"bay"}
+		}
+		if !includes(playlist, song) {
 			return denied
 		}
-		songs := mapValue(mapValue(state, christmasKey(now)), "songs")
+		songs := mapValue(mapValue(state, key), "songs")
 		songs[song] = true
-		for _, id := range christmasSongs {
+		for _, id := range playlist {
 			if songs[id] != true {
 				return nil
 			}
@@ -100,7 +108,7 @@ func christmasAction(state, action map[string]any, now time.Time) error {
 	default:
 		return denied
 	}
-	unlockChristmas(state, event, now)
+	unlockChristmas(state, event, now, key)
 	return nil
 }
 
