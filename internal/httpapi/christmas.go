@@ -41,12 +41,19 @@ func christmasKeys(state map[string]any) []string {
 	return keys
 }
 
+func holidayGoals(key string) []string {
+	if len(key) == 11 && key[:7] == "newYear" {
+		return []string{"arrival", "bell", "cookies", "gift", "sleigh", "fountain", "family"}
+	}
+	return christmasGoals
+}
+
 func unlockChristmas(state map[string]any, goal string, now time.Time, key string) {
 	earned := mapValue(mapValue(state, key), "earned")
 	if _, ok := earned[goal]; !ok {
 		earned[goal] = now.UnixMilli()
 	}
-	for _, id := range christmasGoals {
+	for _, id := range holidayGoals(key) {
 		if _, ok := earned[id]; !ok {
 			return
 		}
@@ -84,7 +91,10 @@ func christmasAction(state, action map[string]any, now time.Time) error {
 	event, _ := action["event"].(string)
 	switch event {
 	case "arrival":
-	case "bell", "cookies", "gift", "sleigh":
+	case "bell", "cookies", "gift", "sleigh", "fountain":
+		if event == "fountain" && kind != "newYear" {
+			return denied
+		}
 		cat, _ := action["cat"].(string)
 		if !includes(stringsValue(state, "residents"), cat) {
 			return denied
@@ -93,7 +103,7 @@ func christmasAction(state, action map[string]any, now time.Time) error {
 		song, _ := action["song"].(string)
 		playlist := christmasSongs
 		if kind == "newYear" {
-			playlist = []string{"bay"}
+			return denied
 		}
 		if !includes(playlist, song) {
 			return denied
@@ -120,7 +130,7 @@ func mergeGuestPaintings(account, guest map[string]any) bool {
 		event, _ := guest[key].(map[string]any)
 		earned, _ := event["earned"].(map[string]any)
 
-		for _, id := range append(christmasGoals, "star") {
+		for _, id := range append(holidayGoals(key), "star") {
 			date := numberValue(earned, id)
 			if date <= 0 {
 				continue

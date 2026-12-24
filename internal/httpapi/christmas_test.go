@@ -108,6 +108,12 @@ func TestNewYear(t *testing.T) {
 	}
 	a["event"] = "music"
 	a["song"] = "bay"
+	if run(time.Hour) {
+		t.Fatal("music counted for New Year")
+	}
+	a["event"] = "fountain"
+	putStrings(state, "residents", []string{"pingo"})
+	a["cat"] = "pingo"
 	if !run(168*time.Hour-time.Second) || run(168*time.Hour) {
 		t.Fatal("closing")
 	}
@@ -115,7 +121,7 @@ func TestNewYear(t *testing.T) {
 		t.Fatal(state["newYear2027"])
 	}
 	account := map[string]any{}
-	if !mergeGuestPaintings(account, state) || account["newYear2027"] == nil {
+	if !mergeGuestPaintings(account, state) || mapValue(mapValue(account, "newYear2027"), "earned")["fountain"] == nil {
 		t.Fatal(account)
 	}
 }
